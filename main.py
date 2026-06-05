@@ -10,11 +10,24 @@ Format:
     ...
 """
 
-import numpy as np
-from blosum62 import blosum62, AA_TO_IDX, AMINO_ACIDS
+try:
+    import cupy as np
+    CUPY_AVAILABLE = True
+except ImportError:
+    import numpy as np
+    CUPY_AVAILABLE = False
+
+from blosum62 import blosum62 as blosum62_cpu, AA_TO_IDX, AMINO_ACIDS
 from crossover import crossover_repair
 # generate_population_variable is defined below (variable row sums)
 from encoding import decode_alignment, seqs_to_indices, indices_to_seqs
+
+
+# Upload BLOSUM62 to GPU if CuPy is available
+if CUPY_AVAILABLE:
+    blosum62 = np.asarray(blosum62_cpu)
+else:
+    blosum62 = blosum62_cpu
 
 
 # ──────────────────────────────────────────────
@@ -318,7 +331,11 @@ def genetic_algorithm(
         population = next_population
 
     # Decode and show final best alignment
-    aligned = indices_to_seqs(decode_alignment(best_overall_individual, seqs_to_indices(sequences)))
+    decoded_best = decode_alignment(best_overall_individual, seqs_to_indices(sequences))
+    # Transfer to CPU if CuPy array for string building
+    if CUPY_AVAILABLE and hasattr(decoded_best, 'get'):
+        decoded_best = decoded_best.get()
+    aligned = indices_to_seqs(decoded_best)
     if verbose:
         print("\n" + "=" * 60)
         print("Best alignment found:")

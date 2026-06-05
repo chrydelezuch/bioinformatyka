@@ -1,4 +1,9 @@
-import numpy as np
+try:
+    import cupy as np
+    CUPY_AVAILABLE = True
+except ImportError:
+    import numpy as np
+    CUPY_AVAILABLE = False
 
 def crossover_with_mask(A, B, mask=None, p=0.5):
     """Element-wise crossover with a binary mask."""
@@ -22,6 +27,11 @@ def repair_row_by_sorting(row, target_sum):
     n = len(row)
     keys = np.random.rand(n)               # random keys for each column
     order = np.argsort(keys)               # sorting (on GPU: BlockRadixSort)
+
+    # Convert to CPU if CuPy array for Python iteration
+    if CUPY_AVAILABLE and hasattr(order, 'get'):
+        order = order.get()
+        row = row.get()
 
     if diff > 0:   # too many ones — flip `diff` ones to 0
         changed = 0
